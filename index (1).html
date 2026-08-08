@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LHW/CHI Wise Report</title>
+
+<!-- Excel (.xlsx) banane ke liye library -->
+<script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
+
+<style>
+    * { box-sizing: border-box; }
+    body {
+        margin: 0;
+        font-family: Arial, sans-serif;
+        background: #f4f6f8;
+        color: #222;
+    }
+    .container {
+        max-width: 1200px;
+        margin: 20px auto;
+        padding: 15px;
+    }
+    .card {
+        background: white;
+        padding: 20px;
+        border-radius: 12px;
+        box-shadow: 0 3px 15px rgba(0,0,0,.10);
+    }
+    h1 {
+        text-align: center;
+        margin: 0 0 18px;
+        font-size: 25px;
+    }
+    .top-fields {
+        display: grid;
+        grid-template-columns: 1fr 1fr 1fr;
+        gap: 12px;
+        margin-bottom: 18px;
+    }
+    label {
+        font-weight: bold;
+        display: block;
+        margin-bottom: 5px;
+    }
+    input {
+        width: 100%;
+        padding: 10px;
+        border: 1px solid #aaa;
+        border-radius: 6px;
+        font-size: 14px;
+    }
+    .table-wrap {
+        overflow-x: auto;
+    }
+    table {
+        width: 100%;
+        border-collapse: collapse;
+        min-width: 950px;
+    }
+    th, td {
+        border: 1px solid #555;
+        padding: 7px;
+        text-align: center;
+    }
+    th {
+        background: #eeeeee;
+        font-size: 13px;
+        height: 55px;
+    }
+    td input {
+        border: 0;
+        outline: none;
+        padding: 6px;
+        text-align: center;
+        border-radius: 0;
+        background: transparent;
+    }
+    td:first-child input,
+    td:last-child input {
+        text-align: left;
+    }
+    .total-row {
+        font-weight: bold;
+        background: #f0f0f0;
+    }
+    .buttons {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        margin-top: 18px;
+        justify-content: center;
+    }
+    button {
+        border: 0;
+        border-radius: 7px;
+        padding: 12px 18px;
+        font-size: 15px;
+        font-weight: bold;
+        cursor: pointer;
+    }
+    .add { background: #198754; color: white; }
+    .excel { background: #217346; color: white; }
+    .share { background: #25D366; color: white; }
+    .clear { background: #dc3545; color: white; }
+    .info {
+        margin-top: 14px;
+        text-align: center;
+        font-size: 13px;
+        color: #555;
+    }
+    @media(max-width:700px) {
+        .top-fields { grid-template-columns: 1fr; }
+        .container { margin: 0; padding: 8px; }
+        .card { padding: 12px; }
+        h1 { font-size: 20px; }
+    }
+</style>
+</head>
+
+<body>
+<div class="container">
+<div class="card">
+
+<h1>LHW/CHI Wise Report</h1>
+
+<div class="top-fields">
+    <div>
+        <label>Name of UC</label>
+        <input id="ucName" type="text" placeholder="Enter UC name">
+    </div>
+    <div>
+        <label>Name of UC MO</label>
+        <input id="ucMo" type="text" placeholder="Enter UC MO name">
+    </div>
+    <div>
+        <label>Date</label>
+        <input id="reportDate" type="date">
+    </div>
+</div>
+
+<div class="table-wrap">
+<table id="reportTable">
+    <thead>
+        <tr>
+            <th>Name of LHW/CHI</th>
+            <th>No. of Live Birth</th>
+            <th>No. of Still Birth</th>
+            <th>No. of Neonatal Death</th>
+            <th>No. of Maternal Death</th>
+            <th>Other Deaths</th>
+            <th>Reported date on CHI app</th>
+            <th>Remarks</th>
+        </tr>
+    </thead>
+    <tbody id="tableBody"></tbody>
+    <tfoot>
+        <tr class="total-row">
+            <td>Total</td>
+            <td id="totalLive">0</td>
+            <td id="totalStill">0</td>
+            <td id="totalNeo">0</td>
+            <td id="totalMaternal">0</td>
+            <td id="totalOther">0</td>
+            <td></td>
+            <td></td>
+        </tr>
+    </tfoot>
+</table>
+</div>
+
+<div class="buttons">
+    <button class="add" onclick="addRow()">+ Add Row</button>
+    <button class="excel" onclick="downloadExcel()">📊 Download Excel</button>
+    <button class="share" onclick="shareExcel()">📱 WhatsApp / Share File</button>
+    <button class="clear" onclick="clearAll()">Clear All</button>
+</div>
+
+<div class="info">
+    Excel file banne ke baad mobile par Share button dabayen aur WhatsApp select karein.
+</div>
+
+</div>
+</div>
+
+<script>
+let rowCount = 0;
+
+function todayDate() {
+    const d = new Date();
+    const month = String(d.getMonth()+1).padStart(2,'0');
+    const day = String(d.getDate()).padStart(2,'0');
+    return `${d.getFullYear()}-${month}-${day}`;
+}
+
+document.getElementById("reportDate").value = todayDate();
+
+function addRow(data = {}) {
+    rowCount++;
+
+    const tr = document.createElement("tr");
+    tr.innerHTML = `
+        <td><input type="text" class="name" value="${escapeHtml(data.name || '')}" placeholder="LHW/CHI name"></td>
+        <td><input type="number" class="live" value="${data.live ?? 0}" min="0"></td>
+        <td><input type="number" class="still" value="${data.still ?? 0}" min="0"></td>
+        <td><input type="number" class="neo" value="${data.neo ?? 0}" min="0"></td>
+        <td><input type="number" class="maternal" value="${data.maternal ?? 0}" min="0"></td>
+        <td><input type="number" class="other" value="${data.other ?? 0}" min="0"></td>
+        <td><input type="date" class="reported" value="${data.reported || ''}"></td>
+        <td><input type="text" class="remarks" value="${escapeHtml(data.remarks || '')}" placeholder="Remarks"></td>
+    `;
+
+    document.getElementById("tableBody").appendChild(tr);
+
+    tr.querySelectorAll("input").forEach(input => {
+        input.addEventListener("input", calculateTotals);
+    });
+
+    calculateTotals();
+}
+
+function escapeHtml(value) {
+    return String(value)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#039;");
+}
+
+function num(value) {
+    const n = Number(value);
+    return Number.isFinite(n) ? n : 0;
+}
+
+function calculateTotals() {
+    let live=0, still=0, neo=0, maternal=0, other=0;
+
+    document.querySelectorAll("#tableBody tr").forEach(row => {
+        live += num(row.querySelector(".live").value);
+        still += num(row.querySelector(".still").value);
+        neo += num(row.querySelector(".neo").value);
+        maternal += num(row.querySelector(".maternal").value);
+        other += num(row.querySelector(".other").value);
+    });
+
+    document.getElementById("totalLive").textContent = live;
+    document.getElementById("totalStill").textContent = still;
+    document.getElementById("totalNeo").textContent = neo;
+    document.getElementById("totalMaternal").textContent = maternal;
+    document.getElementById("totalOther").textContent = other;
+}
+
+function getRows() {
+    return [...document.querySelectorAll("#tableBody tr")].map(row => ({
+        name: row.querySelector(".name").value,
+        live: num(row.querySelector(".live").value),
+        still: num(row.querySelector(".still").value),
+        neo: num(row.querySelector(".neo").value),
+        maternal: num(row.querySelector(".maternal").value),
+        other: num(row.querySelector(".other").value),
+        reported: row.querySelector(".reported").value,
+        remarks: row.querySelector(".remarks").value
+    }));
+}
+
+function makeWorkbook() {
+    const uc = document.getElementById("ucName").value || "";
+    const mo = document.getElementById("ucMo").value || "";
+    const date = document.getElementById("reportDate").value || "";
+
+    const data = [
+        ["Name of UC", uc, "Name of UC MO", mo, "Date", date],
+        [],
+        [
+            "Name of LHW/CHI",
+            "No. of Live Birth",
+            "No. of Still Birth",
+            "No. of Neonatal Death",
+            "No. of Maternal Death",
+            "Other Deaths",
+            "Reported date on CHI app",
+            "Remarks"
+        ]
+    ];
+
+    getRows().forEach(r => {
+        data.push([
+            r.name, r.live, r.still, r.neo, r.maternal, r.other,
+            r.reported, r.remarks
+        ]);
+    });
+
+    const rows = getRows();
+    const totals = rows.reduce((a,r) => ({
+        live: a.live+r.live,
+        still: a.still+r.still,
+        neo: a.neo+r.neo,
+        maternal: a.maternal+r.maternal,
+        other: a.other+r.other
+    }), {live:0,still:0,neo:0,maternal:0,other:0});
+
+    data.push([
+        "Total",
+        totals.live,
+        totals.still,
+        totals.neo,
+        totals.maternal,
+        totals.other,
+        "",
+        ""
+    ]);
+
+    const ws = XLSX.utils.aoa_to_sheet(data);
+
+    ws["!cols"] = [
+        {wch:24}, {wch:17}, {wch:17}, {wch:20},
+        {wch:20}, {wch:15}, {wch:22}, {wch:25}
+    ];
+
+    // Main heading / information row
+    ["A1","B1","C1","D1","E1","F1"].forEach(cell => {
+        if (ws[cell]) ws[cell].s = {
+            font: {bold:true},
+            alignment: {horizontal:"center", vertical:"center"}
+        };
+    });
+
+    // Column headings
+    for (let c=0; c<8; c++) {
+        const cell = XLSX.utils.encode_cell({r:2,c:c});
+        ws[cell].s = {
+            font: {bold:true},
+            alignment: {horizontal:"center", vertical:"center", wrapText:true},
+            border: {
+                top:{style:"thin"}, bottom:{style:"thin"},
+                left:{style:"thin"}, right:{style:"thin"}
+            }
+        };
+    }
+
+    // Table borders
+    const lastRow = data.length - 1;
+    for (let r=2; r<=lastRow; r++) {
+        for (let c=0; c<8; c++) {
+            const cell = XLSX.utils.encode_cell({r:r,c:c});
+            if (!ws[cell]) ws[cell] = {v:""};
+            ws[cell].s = {
+                ...(ws[cell].s || {}),
+                alignment: {horizontal:"center", vertical:"center", wrapText:true},
+                border: {
+                    top:{style:"thin"}, bottom:{style:"thin"},
+                    left:{style:"thin"}, right:{style:"thin"}
+                }
+            };
+        }
+    }
+
+    // Total row bold
+    for (let c=0; c<8; c++) {
+        const cell = XLSX.utils.encode_cell({r:lastRow,c:c});
+        ws[cell].s = {
+            ...(ws[cell].s || {}),
+            font:{bold:true},
+            alignment:{horizontal:"center", vertical:"center"},
+            border:{
+                top:{style:"thin"}, bottom:{style:"thin"},
+                left:{style:"thin"}, right:{style:"thin"}
+            }
+        };
+    }
+
+    ws["!merges"] = [
+        {s:{r:0,c:1}, e:{r:0,c:1}},
+        {s:{r:0,c:3}, e:{r:0,c:3}},
+        {s:{r:0,c:5}, e:{r:0,c:5}}
+    ];
+
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, "LHW. CHI Wise report");
+
+    return wb;
+}
+
+function fileName() {
+    const uc = (document.getElementById("ucName").value || "UC")
+        .replace(/[^\w\- ]/g, "")
+        .trim()
+        .replace(/\s+/g, "_");
+
+    return `LHW_CHI_Wise_Report_${uc || "Report"}.xlsx`;
+}
+
+function createExcelBlob() {
+    const wb = makeWorkbook();
+    const array = XLSX.write(wb, {bookType:"xlsx", type:"array"});
+    return new Blob([array], {
+        type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    });
+}
+
+function downloadExcel() {
+    const blob = createExcelBlob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = fileName();
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+async function shareExcel() {
+    const blob = createExcelBlob();
+    const file = new File([blob], fileName(), {
+        type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    });
+
+    // Android/iPhone par Share Sheet khulega; WhatsApp select kiya ja sakta hai.
+    if (navigator.share && (!navigator.canShare || navigator.canShare({files:[file]}))) {
+        try {
+            await navigator.share({
+                title: "LHW/CHI Wise Report",
+                text: "LHW/CHI Wise Report Excel File",
+                files: [file]
+            });
+            return;
+        } catch (e) {
+            if (e.name === "AbortError") return;
+        }
+    }
+
+    // Agar browser file sharing support na kare to Excel download kar dein.
+    downloadExcel();
+    alert("File download ho gayi hai. WhatsApp mein Attach → Document se ye Excel file send kar dein.");
+}
+
+function clearAll() {
+    if (!confirm("Kya aap sara data clear karna chahte hain?")) return;
+
+    document.getElementById("ucName").value = "";
+    document.getElementById("ucMo").value = "";
+    document.getElementById("reportDate").value = todayDate();
+    document.getElementById("tableBody").innerHTML = "";
+    rowCount = 0;
+
+    for (let i=0; i<10; i++) addRow();
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+    for (let i=0; i<10; i++) addRow();
+});
+</script>
+
+</body>
+</html>
